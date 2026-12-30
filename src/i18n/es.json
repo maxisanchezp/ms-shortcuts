@@ -1,5 +1,4 @@
 {
-  "Shortcuts": "Atajos",
   "+ Add": "+ Añadir",
   "Search by action or key": "Buscar por acción o tecla",
   "Loading…": "Cargando…",
@@ -26,5 +25,7 @@
   "Cannot reload Hyprland": "No se pudo recargar Hyprland",
   "Check atajos.lua": "Revisa atajos.lua",
   "Refresh": "Actualizar",
-  "Cannot find gtk-launch": "No se encontró gtk-launch"
+  "Cannot find gtk-launch": "No se encontró gtk-launch",
+  "%1 shortcuts": "%1 atajos",
+  "%1 of %2 shortcuts": "%1 de %2 atajos"
 }

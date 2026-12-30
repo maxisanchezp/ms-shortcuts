@@ -21,9 +21,9 @@ int main(int argc, char *argv[]) {
 
     // Matches the window to atajos.desktop, so the compositor (Wayland app_id)
     // and the launcher pick up the installed icon. The compiled-in copy covers
-    // a run from build/, and needs qt6-svg's icon engine.
+    // a run from build/.
     app.setDesktopFileName("atajos");
-    app.setWindowIcon(QIcon::fromTheme("atajos", QIcon(":/atajos.svg")));
+    app.setWindowIcon(QIcon::fromTheme("atajos", QIcon(":/atajos.png")));
 
     QQuickStyle::setStyle("Material");
 

@@ -38,5 +38,5 @@ set_tests_properties(atajos_tests PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscre
 include(GNUInstallDirs)
 install(TARGETS atajos RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES share/atajos.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
-install(FILES share/atajos.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
+install(FILES share/atajos-256.png RENAME atajos.png DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/256x256/apps)
 install(FILES LICENSE DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/atajos)

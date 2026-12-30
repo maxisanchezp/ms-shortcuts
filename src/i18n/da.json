@@ -1,5 +1,4 @@
 {
-  "Shortcuts": "Genveje",
   "+ Add": "+ Tilføj",
   "Search by action or key": "Søg efter handling eller tast",
   "Loading…": "Indlæser…",
@@ -26,5 +25,7 @@
   "Cannot reload Hyprland": "Kan ikke genindlæse Hyprland",
   "Check atajos.lua": "Kontrollér atajos.lua",
   "Refresh": "Opdater",
-  "Cannot find gtk-launch": "Kan ikke finde gtk-launch"
+  "Cannot find gtk-launch": "Kan ikke finde gtk-launch",
+  "%1 shortcuts": "%1 genveje",
+  "%1 of %2 shortcuts": "%1 af %2 genveje"
 }

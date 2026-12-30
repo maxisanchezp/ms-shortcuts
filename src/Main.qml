@@ -10,13 +10,15 @@ ApplicationWindow {
     minimumWidth: 580
     minimumHeight: 460
     visible: true
-    title: qsTr("Shortcuts")
+    title: "MS Shortcuts"
     color: theme.background
     Material.theme: theme.light ? Material.Light : Material.Dark
     Material.accent: theme.accent
     Material.background: theme.background
     Material.foreground: theme.foreground
 
+    readonly property color panel: Qt.tint(theme.background, Qt.alpha(theme.foreground, 0.035))
+    readonly property color shadow: Qt.alpha("black", theme.light ? 0.12 : 0.28)
     readonly property color surface: Qt.tint(theme.background, Qt.alpha(theme.foreground, 0.055))
     readonly property color line: Qt.alpha(theme.foreground, 0.13)
     readonly property color muted: Qt.alpha(theme.foreground, 0.72)
@@ -27,14 +29,16 @@ ApplicationWindow {
 
     component ActionButton: Button {
         id: button
-        implicitHeight: 40
+        implicitHeight: 42
+        property bool tab: false
         topInset: 0
         bottomInset: 0
         leftPadding: 17
         rightPadding: 17
         contentItem: Label {
             text: button.text
-            color: button.highlighted ? theme.accentForeground : theme.foreground
+            color: button.highlighted && !button.tab ? theme.accentForeground :
+                button.highlighted ? theme.accent : theme.foreground
             font.pixelSize: 14
             font.weight: Font.DemiBold
             verticalAlignment: Text.AlignVCenter
@@ -42,43 +46,58 @@ ApplicationWindow {
         }
         background: Rectangle {
             radius: theme.radius
-            color: button.highlighted ? theme.accent : win.surface
+            color: button.tab ? (button.highlighted ? Qt.alpha(theme.accent, 0.15) : "transparent")
+                              : button.highlighted ? theme.accent : win.surface
             opacity: !button.enabled ? 0.4 : button.down ? 0.75 : button.hovered ? 0.9 : 1
-            border.color: button.activeFocus ? theme.foreground : "transparent"
+            border.color: button.activeFocus ? theme.foreground :
+                          button.tab && button.highlighted ? Qt.alpha(theme.accent, 0.5) : "transparent"
         }
     }
     component Field: TextField {
         id: field
         Layout.fillWidth: true
-        implicitHeight: 44
+        implicitHeight: 46
         font.pixelSize: 15
         leftPadding: 14
         rightPadding: 14
         color: theme.foreground
         placeholderTextColor: win.muted
+        selectionColor: theme.accent
+        selectedTextColor: theme.accentForeground
         background: Rectangle {
             radius: theme.radius
-            color: win.surface
+            color: win.panel
             border.color: field.activeFocus ? theme.accent : win.line
         }
     }
     component Keycaps: Row {
         id: caps
         property string keys
-        spacing: 5
+        spacing: 6
         Repeater {
             model: caps.keys.split(" + ")
             delegate: Rectangle {
                 required property string modelData
-                width: Math.max(29, caption.implicitWidth + 18)
-                height: 28
-                radius: Math.min(4, theme.radius)
-                color: win.surface
-                border.color: win.line
+                width: Math.max(31, caption.implicitWidth + 19)
+                height: 31
+                radius: Math.min(7, theme.radius)
+                color: win.shadow
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.bottomMargin: 2
+                    radius: parent.radius
+                    border.color: win.line
+                    gradient: Gradient {
+                        GradientStop { position: 0; color: Qt.tint(theme.background, Qt.alpha(theme.foreground, 0.105)) }
+                        GradientStop { position: 1; color: win.surface }
+                    }
+                }
                 Label {
                     id: caption
                     anchors.centerIn: parent
+                    anchors.verticalCenterOffset: -1
                     text: parent.modelData
+                    color: parent.modelData === "Super" ? theme.accent : theme.foreground
                     font.pixelSize: 13
                     font.weight: Font.Medium
                 }
@@ -100,23 +119,38 @@ ApplicationWindow {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 28
+        anchors.margins: 26
         anchors.bottomMargin: 12
-        spacing: 18
+        spacing: 20
         LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
         LayoutMirroring.childrenInherit: true
         RowLayout {
-            spacing: 12
-            Label {
-                text: win.title
-                font.pixelSize: 29
-                font.weight: Font.DemiBold
+            Layout.fillWidth: true
+            spacing: 14
+            Image {
+                source: "qrc:/atajos.png"
+                sourceSize: Qt.size(88, 88)
+                Layout.preferredWidth: 44
+                Layout.preferredHeight: 44
+                fillMode: Image.PreserveAspectFit
+                mipmap: true
             }
-            Label {
-                text: win.query ? win.results.length + " / " + backend.rows.length : backend.rows.length
-                color: win.muted
-                font.pixelSize: 16
+            ColumnLayout {
                 Layout.fillWidth: true
+                spacing: 2
+                Label {
+                    Layout.fillWidth: true
+                    text: win.title
+                    font.pixelSize: 25
+                    font.weight: Font.DemiBold
+                    font.letterSpacing: -0.7
+                }
+                Label {
+                    text: win.query ? qsTr("%1 of %2 shortcuts").arg(win.results.length).arg(backend.rows.length)
+                                    : qsTr("%1 shortcuts").arg(backend.rows.length)
+                    color: win.muted
+                    font.pixelSize: 13
+                }
             }
             ActionButton {
                 text: qsTr("+ Add")
@@ -127,9 +161,52 @@ ApplicationWindow {
         }
         Field {
             id: search
+            leftPadding: 43
+            rightPadding: 72
             placeholderText: qsTr("Search by action or key")
-            onTextChanged: list.positionViewAtBeginning()
+            onTextChanged: { list.keyboardNavigation = false; list.positionViewAtBeginning() }
             Keys.onEscapePressed: clear()
+            Item {
+                width: 18
+                height: 18
+                anchors.left: parent.left
+                anchors.leftMargin: 15
+                anchors.verticalCenter: parent.verticalCenter
+                Rectangle {
+                    width: 13
+                    height: 13
+                    radius: 7
+                    border.width: 2
+                    border.color: win.muted
+                    color: "transparent"
+                }
+                Rectangle {
+                    x: 10
+                    y: 13
+                    width: 8
+                    height: 2
+                    radius: 1
+                    rotation: 45
+                    color: win.muted
+                }
+            }
+            Label {
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.right: parent.right
+                anchors.rightMargin: 14
+                visible: !search.text
+                text: "Ctrl + F"
+                font.pixelSize: 12
+                color: win.muted
+            }
+            ToolButton {
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                visible: !!search.text
+                text: "×"
+                font.pixelSize: 22
+                onClicked: { search.clear(); search.forceActiveFocus() }
+            }
         }
         ListView {
             id: list
@@ -137,22 +214,31 @@ ApplicationWindow {
             Layout.fillHeight: true
             clip: true
             model: win.results
+            spacing: 1
+            focus: true
+            keyNavigationEnabled: true
+            property bool keyboardNavigation: false
+            Keys.onPressed: keyboardNavigation = true
+            highlightMoveDuration: 0
             boundsBehavior: Flickable.StopAtBounds
             ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
             delegate: Rectangle {
                 id: row
                 required property var modelData
                 width: list.width - 12
-                height: 54
-                color: hover.hovered ? win.surface : "transparent"
+                height: 55
+                radius: Math.min(theme.radius, 8)
+                color: hover.hovered || (ListView.isCurrentItem && list.activeFocus && list.keyboardNavigation)
+                    ? Qt.alpha(theme.accent, 0.1) : "transparent"
                 HoverHandler { id: hover }
                 RowLayout {
                     anchors.fill: parent
-                    anchors.rightMargin: 8
-                    anchors.leftMargin: 6
+                    anchors.rightMargin: 10
+                    anchors.leftMargin: 12
                     spacing: 14
                     Label {
                         Layout.fillWidth: true
+                        id: actionLabel
                         text: row.modelData.action
                         textFormat: Text.PlainText
                         elide: Text.ElideRight
@@ -160,8 +246,14 @@ ApplicationWindow {
                     }
                     Keycaps { keys: row.modelData.keys }
                 }
-                Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: win.line }
-                ToolTip.visible: hover.hovered
+                Rectangle {
+                    anchors.bottom: parent.bottom
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: parent.width - 22
+                    height: 1
+                    color: Qt.alpha(theme.foreground, 0.075)
+                }
+                ToolTip.visible: hover.hovered && actionLabel.truncated
                 ToolTip.delay: 900
                 ToolTip.text: row.modelData.action
             }
@@ -185,8 +277,8 @@ ApplicationWindow {
         objectName: "editor"
         anchors.centerIn: Overlay.overlay
         width: Math.min(490, win.width - 40)
-        height: Math.min(win.height - 40, appMode ? 510 : 350)
-        padding: 24
+        height: Math.min(win.height - 40, appMode ? 528 : 364)
+        padding: height < 470 && appMode ? 16 : 24
         modal: true
         Overlay.modal: Rectangle { color: "#77000000" }
         focus: true
@@ -209,17 +301,28 @@ ApplicationWindow {
         Connections { target: backend; function onSaved() { editor.close(); search.clear() } }
         background: Rectangle { color: theme.background; radius: theme.radius; border.color: win.line }
         contentItem: ColumnLayout {
-            spacing: 14
+            spacing: editor.height < 470 && editor.appMode ? 8 : 14
             enabled: !backend.busy
-            Label { text: qsTr("New shortcut"); font.pixelSize: 23; font.weight: Font.DemiBold }
+            RowLayout {
+                spacing: 10
+                Image {
+                    source: "qrc:/atajos.png"
+                    sourceSize: Qt.size(64, 64)
+                    Layout.preferredWidth: 30
+                    Layout.preferredHeight: 30
+                    mipmap: true
+                }
+                Label { text: qsTr("New shortcut"); font.pixelSize: 22; font.weight: Font.DemiBold }
+            }
             Rectangle {
                 id: capture
                 Layout.fillWidth: true
-                Layout.preferredHeight: 56
-                color: win.surface
+                Layout.preferredHeight: editor.height < 470 && editor.appMode ? 48 : 60
+                color: activeFocus ? Qt.alpha(theme.accent, 0.08) : win.panel
                 radius: theme.radius
                 border.color: activeFocus ? theme.accent : win.line
                 activeFocusOnTab: true
+                HoverHandler { cursorShape: Qt.PointingHandCursor }
                 TapHandler { onTapped: capture.forceActiveFocus() }
                 Keys.onShortcutOverride: event => { event.accepted = event.key !== Qt.Key_Escape }
                 Keys.onPressed: event => {
@@ -241,12 +344,14 @@ ApplicationWindow {
             }
             RowLayout {
                 ActionButton {
+                    tab: true
                     text: qsTr("Command")
                     Layout.fillWidth: true
                     highlighted: !editor.appMode
                     onClicked: { editor.appMode = false; command.forceActiveFocus() }
                 }
                 ActionButton {
+                    tab: true
                     objectName: "application"
                     text: qsTr("Application")
                     Layout.fillWidth: true
@@ -280,7 +385,12 @@ ApplicationWindow {
                     id: choice
                     required property var modelData
                     width: choices.width - 12
-                    height: 38
+                    height: 40
+                    background: Rectangle {
+                        radius: Math.min(8, theme.radius)
+                        color: choice.highlighted ? Qt.alpha(theme.accent, 0.14) :
+                            choice.hovered ? win.surface : "transparent"
+                    }
                     highlighted: editor.selected === modelData.id
                     onClicked: editor.selected = modelData.id
                     contentItem: Label {
@@ -298,6 +408,7 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 Layout.fillHeight: !editor.appMode
                 Layout.maximumHeight: 48
+                Layout.minimumHeight: 20
                 wrapMode: Text.Wrap
                 elide: Text.ElideRight
                 textFormat: Text.PlainText

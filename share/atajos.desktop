@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Atajos
+Comment=Manage Hyprland shortcuts
+Comment[es]=Gestionar atajos de Hyprland
+Exec=atajos
+Icon=atajos
+Terminal=false
+Categories=Utility;
+StartupWMClass=atajos

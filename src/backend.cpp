@@ -1,5 +1,6 @@
 #include "backend.h"
 #include <QCollator>
+#include <QDateTime>
 #include <QDir>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -76,12 +77,47 @@ QSet<QString> userCommands(const QString &directory) {
     return commands;
 }
 
+// Added to bindings.lua so Hyprland loads the shortcuts. It checks for the file
+// first, so deleting ms-shortcuts.lua never breaks the configuration.
+const QByteArray loader =
+    "\n-- Load the shortcuts added by MS Shortcuts.\n"
+    "do local path = os.getenv(\"HOME\") .. \"/.config/hypr/ms-shortcuts.lua\"; "
+    "local file = io.open(path, \"r\"); if file then file:close(); dofile(path) end end\n";
+
+// Whether bindings.lua already loads the file, with the line above or one the
+// user wrote. Comments and bindings that open the app do not count.
+bool loadsShortcuts(const QByteArray &bindings) {
+    static const QRegularExpression call("\\b(?:dofile|require)\\b");
+    for (const QByteArray &line : bindings.split('\n'))
+        if (!line.trimmed().startsWith("--") && line.contains("ms-shortcuts") &&
+            QString::fromUtf8(line).contains(call))
+            return true;
+    return false;
+}
+
+QByteArray withLineBreak(const QByteArray &contents) {
+    return contents.isEmpty() || contents.endsWith('\n') ? contents : contents + '\n';
+}
+
+bool readFile(const QString &path, QByteArray *contents) {
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly))
+        return false;
+    *contents = file.readAll();
+    return file.error() == QFile::NoError;
+}
+
+bool replaceFile(const QString &path, const QByteArray &contents) {
+    QSaveFile file(path);
+    return file.open(QIODevice::WriteOnly) && file.write(contents) == contents.size() && file.commit();
+}
+
 QString shellQuote(QString s) { return "'" + s.replace("'", "'\\''") + "'"; }
 } // namespace
 
 Backend::Backend(const QString &directory, const QString &tool)
     : path((directory.isEmpty() ? QDir::homePath() + "/.config/hypr" : directory) + "/ms-shortcuts.lua"),
-      tool(tool) {
+      bindingsPath(QFileInfo(path).absolutePath() + "/bindings.lua"), tool(tool) {
     GList *list = g_app_info_get_all();
     for (auto *item = list; item; item = item->next) {
         auto *app = G_APP_INFO(item->data);
@@ -256,9 +292,28 @@ void Backend::readBindings(bool verify) {
     });
 }
 
-bool Backend::writeFile(const QByteArray &contents) {
-    QSaveFile file(path);
-    return file.open(QIODevice::WriteOnly) && file.write(contents) == contents.size() && file.commit();
+// Remembers the file as it was, so a save that fails can put it back.
+bool Backend::writeFile(const QString &file, const QByteArray &contents) {
+    Snapshot snapshot{file, std::nullopt};
+    if (QFile::exists(file) && !readFile(file, &snapshot.contents.emplace()))
+        return false;
+    if (!replaceFile(file, contents))
+        return false;
+    snapshots << snapshot;
+    return true;
+}
+
+bool Backend::restoreFiles() {
+    bool restored = true;
+    // Newest first: bindings.lua stops loading the file before it goes away.
+    while (!snapshots.isEmpty()) {
+        const Snapshot snapshot = snapshots.takeLast();
+        if (!(snapshot.contents ? replaceFile(snapshot.file, *snapshot.contents) : QFile::remove(snapshot.file)))
+            restored = false;
+    }
+    if (restored && !backupPath.isEmpty())
+        QFile::remove(backupPath);
+    return restored;
 }
 
 void Backend::save(const QString &command, const QString &desktopId) {
@@ -282,25 +337,38 @@ void Backend::save(const QString &command, const QString &desktopId) {
         return;
     job = std::make_unique<QEventLoopLocker>();
     lock = std::make_unique<QLockFile>(path + ".lock");
-    QFile file(path);
-    if (!lock->tryLock(0) || !file.open(QIODevice::ReadOnly)) {
+    if (!lock->tryLock(0)) {
         finish(tr("Cannot open ms-shortcuts.lua"));
         return;
     }
-    original = file.readAll();
-    if (file.error() != QFile::NoError) {
-        original.clear();
+    if (!QFile::exists(bindingsPath)) {
+        finish(tr("Adding shortcuts requires Omarchy 4 or later"));
+        return;
+    }
+    QByteArray shortcuts = "-- Shortcuts added by MS Shortcuts.\n", bindings;
+    if (QFile::exists(path) && !readFile(path, &shortcuts)) {
         finish(tr("Cannot open ms-shortcuts.lua"));
         return;
     }
-    file.close();
+    if (!readFile(bindingsPath, &bindings)) {
+        finish(tr("Cannot open bindings.lua"));
+        return;
+    }
     const QString keys = combo(mask, keyName);
     const QString line =
         "o.bind(" + luaString(keys) + ", " + luaString(label) + ", " + luaString(action) + ")\n";
-    if (!writeFile(original + (original.endsWith('\n') ? "" : "\n") + line.toUtf8())) {
-        original.clear();
+    if (!writeFile(path, withLineBreak(shortcuts) + line.toUtf8())) {
         finish(tr("Cannot save ms-shortcuts.lua"));
         return;
+    }
+    if (!loadsShortcuts(bindings)) {
+        const QString backup = bindingsPath + ".bak." + QString::number(QDateTime::currentSecsSinceEpoch());
+        if (QFile::copy(bindingsPath, backup))
+            backupPath = backup;
+        if (backupPath.isEmpty() || !writeFile(bindingsPath, withLineBreak(bindings) + loader)) {
+            finish(tr("Cannot save bindings.lua"));
+            return;
+        }
     }
     emit changed();
     run({"reload"}, [this](QByteArray response) {
@@ -318,18 +386,19 @@ void Backend::save(const QString &command, const QString &desktopId) {
 }
 
 void Backend::finish(const QString &message) {
-    const bool saving = lock && lock->isLocked() && !original.isNull();
+    const bool saving = lock && lock->isLocked() && !snapshots.isEmpty();
     if (saving && !message.isEmpty() && !undoing) {
         undoing = true;
-        if (writeFile(original)) {
+        if (restoreFiles()) {
             run({"reload"}, [this, message](QByteArray) { finish(message); });
             return;
         }
-        error = tr("Check ms-shortcuts.lua");
+        error = tr("Check ms-shortcuts.lua and bindings.lua");
     } else {
         error = message;
     }
-    original.clear();
+    snapshots.clear();
+    backupPath.clear();
     undoing = false;
     lock.reset();
     job.reset();

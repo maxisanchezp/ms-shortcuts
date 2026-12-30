@@ -6,6 +6,7 @@
 #include <QProcess>
 #include <QVariantList>
 #include <memory>
+#include <optional>
 
 class Backend : public QObject {
     Q_OBJECT
@@ -32,11 +33,17 @@ class Backend : public QObject {
     void run(const QStringList &args, std::function<void(QByteArray)> done);
     void readBindings(bool verify);
     void finish(const QString &message = {});
-    bool writeFile(const QByteArray &contents);
-    QString path, tool, chord, error, keyName;
+    bool writeFile(const QString &file, const QByteArray &contents);
+    bool restoreFiles();
+    // A file as it was before saving; no contents when it did not exist.
+    struct Snapshot {
+        QString file;
+        std::optional<QByteArray> contents;
+    };
+    QString path, bindingsPath, backupPath, tool, chord, error, keyName;
     int mask = 0, code = 0;
     QVariantList rows, apps;
-    QByteArray original;
+    QList<Snapshot> snapshots;
     std::unique_ptr<QLockFile> lock;
     std::unique_ptr<QEventLoopLocker> job;
     bool undoing = false;

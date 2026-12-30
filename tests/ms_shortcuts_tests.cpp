@@ -51,6 +51,35 @@ QString fakeHyprctl(const QString &directory) {
     return command;
 }
 
+// A hyprctl whose reload reports the new Super + Y binding from then on. A file
+// named failure beside it makes the configuration report an error.
+QString savingHyprctl(const QString &directory) {
+    const QString command = fakeHyprctl(directory);
+    write(command, "#!/bin/bash\n"
+                   "cd \"$(dirname \"$0\")\"\n"
+                   "case \"$1\" in\n"
+                   "  -j)\n"
+                   "    if [[ -f loaded ]]; then\n"
+                   "      echo '[{\"key\":\"Y\",\"modmask\":64,\"description\":\"Test\"}]'\n"
+                   "    else\n"
+                   "      echo '[{\"keycode\":10,\"modmask\":64,\"description\":\"Workspace\"}]'\n"
+                   "    fi ;;\n"
+                   "  reload) touch loaded; echo ok ;;\n"
+                   "  configerrors) if [[ -f failure ]]; then echo \"Error\"; fi ;;\n"
+                   "esac\n"
+                   "exit 0\n");
+    return command;
+}
+
+QByteArray read(const QString &path) {
+    QFile file(path);
+    return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+}
+
+QStringList backups(const QString &directory) {
+    return QDir(directory).entryList({"bindings.lua.bak.*"}, QDir::Files);
+}
+
 QJsonObject readCatalog(const QString &path) {
     QFile file(path);
     return file.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(file.readAll()).object() : QJsonObject();
@@ -174,21 +203,9 @@ private slots:
         QTemporaryDir dir;
         const QString file = dir.path() + "/ms-shortcuts.lua";
         QVERIFY(write(file, "-- Test\n"));
-        const auto tool = fakeHyprctl(dir.path());
-        QVERIFY(write(tool,
-                      "#!/bin/bash\n"
-                      "cd \"$(dirname \"$0\")\"\n"
-                      "case \"$1\" in\n"
-                      "  -j)\n"
-                      "    if [[ -f loaded ]]; then\n"
-                      "      echo '[{\"key\":\"Y\",\"modmask\":64,\"description\":\"Test\"}]'\n"
-                      "    else\n"
-                      "      echo '[{\"keycode\":10,\"modmask\":64,\"description\":\"Workspace\"}]'\n"
-                      "    fi ;;\n"
-                      "  reload) touch loaded; echo ok ;;\n"
-                      "  configerrors) if [[ -f failure ]]; then echo \"Error\"; fi ;;\n"
-                      "esac\n"
-                      "exit 0\n"));
+        const QByteArray bindings = "dofile(\"ms-shortcuts.lua\")\n";
+        QVERIFY(write(dir.path() + "/bindings.lua", bindings));
+        const auto tool = savingHyprctl(dir.path());
         Backend backend(dir.path(), tool);
         QTRY_VERIFY(!backend.busy());
         backend.capture(Qt::Key_1, Qt::MetaModifier, 10);
@@ -207,6 +224,71 @@ private slots:
         QFile saved(file);
         QVERIFY(saved.open(QIODevice::ReadOnly));
         QVERIFY(saved.readAll().contains("o.bind(\"Super + Y\", \"echo \\\"hello\\\"\", \"echo \\\"hello\\\"\")"));
+        // Already set up, so bindings.lua is left alone.
+        QCOMPARE(read(dir.path() + "/bindings.lua"), bindings);
+        QVERIFY(backups(dir.path()).isEmpty());
+    }
+
+    void firstSaveSetsUpHyprland() {
+        QTemporaryDir dir;
+        // Mentioning the app isn't loading its file: not in a comment, nor in a
+        // binding that opens it. The last line has no line break either.
+        const QByteArray bindings = "-- dofile(\"ms-shortcuts.lua\")\n"
+                                    "o.bind(\"SUPER + K\", \"Shortcuts\", \"ms-shortcuts\")";
+        QVERIFY(write(dir.path() + "/bindings.lua", bindings));
+        const QString tool = savingHyprctl(dir.path());
+        Backend backend(dir.path(), tool);
+        QTRY_VERIFY(!backend.busy());
+        backend.capture(Qt::Key_Y, Qt::MetaModifier, 29);
+        backend.save("echo hello", {});
+        QTRY_VERIFY(!backend.busy());
+        QCOMPARE(backend.property("error").toString(), QString());
+        QVERIFY(read(dir.path() + "/ms-shortcuts.lua").contains("o.bind(\"Super + Y\""));
+        const QByteArray updated = read(dir.path() + "/bindings.lua");
+        QVERIFY(updated.startsWith(bindings + "\n"));
+        QCOMPARE(updated.count("dofile("), 2);
+        QVERIFY(updated.contains("/.config/hypr/ms-shortcuts.lua"));
+        QCOMPARE(backups(dir.path()).size(), 1);
+        QCOMPARE(read(dir.path() + "/" + backups(dir.path()).first()), bindings);
+
+        // The next one only adds its binding.
+        backend.capture(Qt::Key_U, Qt::MetaModifier, 30);
+        QVERIFY(write(tool, read(tool).replace("\"Y\"", "\"U\"")));
+        backend.save("echo again", {});
+        QTRY_VERIFY(!backend.busy());
+        QCOMPARE(backend.property("error").toString(), QString());
+        QCOMPARE(read(dir.path() + "/ms-shortcuts.lua").count("o.bind("), 2);
+        QCOMPARE(read(dir.path() + "/bindings.lua"), updated);
+        QCOMPARE(backups(dir.path()).size(), 1);
+    }
+
+    void failedSetupLeavesNoTrace() {
+        QTemporaryDir dir;
+        const QByteArray bindings = "-- Mine\n";
+        QVERIFY(write(dir.path() + "/bindings.lua", bindings));
+        QVERIFY(write(dir.path() + "/failure", "1"));
+        Backend backend(dir.path(), savingHyprctl(dir.path()));
+        QTRY_VERIFY(!backend.busy());
+        backend.capture(Qt::Key_Y, Qt::MetaModifier, 29);
+        backend.save("echo hello", {});
+        QTRY_VERIFY(!backend.busy());
+        QCOMPARE(backend.property("error").toString(), QString("Error"));
+        QCOMPARE(read(dir.path() + "/bindings.lua"), bindings);
+        QVERIFY(!QFile::exists(dir.path() + "/ms-shortcuts.lua"));
+        QVERIFY(backups(dir.path()).isEmpty());
+    }
+
+    void savingNeedsOmarchyLuaBindings() {
+        // Omarchy before 4 has bindings.conf instead.
+        QTemporaryDir dir;
+        Backend backend(dir.path(), savingHyprctl(dir.path()));
+        QTRY_VERIFY(!backend.busy());
+        backend.capture(Qt::Key_Y, Qt::MetaModifier, 29);
+        backend.save("echo hello", {});
+        QTRY_VERIFY(!backend.busy());
+        QCOMPARE(backend.property("error").toString(), QString("Adding shortcuts requires Omarchy 4 or later"));
+        QVERIFY(!QFile::exists(dir.path() + "/ms-shortcuts.lua"));
+        QVERIFY(!QFile::exists(dir.path() + "/bindings.lua"));
     }
 
     void themeFallsBack() {

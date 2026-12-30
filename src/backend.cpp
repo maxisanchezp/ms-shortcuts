@@ -63,7 +63,7 @@ QSet<QString> userCommands(const QString &directory) {
         "^\\s*o\\.(?:re)?bind\\s*\\(\\s*\"([^\"]+)\"\\s*,\\s*"
         "(\"(?:\\\\.|[^\"\\\\])*\")\\s*,\\s*\"((?:\\\\.|[^\"\\\\])*)\"");
     QSet<QString> commands;
-    for (const QString &name : QStringList{"bindings.lua", "atajos.lua"}) {
+    for (const QString &name : QStringList{"bindings.lua", "ms-shortcuts.lua"}) {
         QFile file(directory + "/" + name);
         if (!file.open(QIODevice::ReadOnly))
             continue;
@@ -80,7 +80,7 @@ QString shellQuote(QString s) { return "'" + s.replace("'", "'\\''") + "'"; }
 } // namespace
 
 Backend::Backend(const QString &directory, const QString &tool)
-    : path((directory.isEmpty() ? QDir::homePath() + "/.config/hypr" : directory) + "/atajos.lua"),
+    : path((directory.isEmpty() ? QDir::homePath() + "/.config/hypr" : directory) + "/ms-shortcuts.lua"),
       tool(tool) {
     GList *list = g_app_info_get_all();
     for (auto *item = list; item; item = item->next) {
@@ -284,13 +284,13 @@ void Backend::save(const QString &command, const QString &desktopId) {
     lock = std::make_unique<QLockFile>(path + ".lock");
     QFile file(path);
     if (!lock->tryLock(0) || !file.open(QIODevice::ReadOnly)) {
-        finish(tr("Cannot open atajos.lua"));
+        finish(tr("Cannot open ms-shortcuts.lua"));
         return;
     }
     original = file.readAll();
     if (file.error() != QFile::NoError) {
         original.clear();
-        finish(tr("Cannot open atajos.lua"));
+        finish(tr("Cannot open ms-shortcuts.lua"));
         return;
     }
     file.close();
@@ -299,7 +299,7 @@ void Backend::save(const QString &command, const QString &desktopId) {
         "o.bind(" + luaString(keys) + ", " + luaString(label) + ", " + luaString(action) + ")\n";
     if (!writeFile(original + (original.endsWith('\n') ? "" : "\n") + line.toUtf8())) {
         original.clear();
-        finish(tr("Cannot save atajos.lua"));
+        finish(tr("Cannot save ms-shortcuts.lua"));
         return;
     }
     emit changed();
@@ -325,7 +325,7 @@ void Backend::finish(const QString &message) {
             run({"reload"}, [this, message](QByteArray) { finish(message); });
             return;
         }
-        error = tr("Check atajos.lua");
+        error = tr("Check ms-shortcuts.lua");
     } else {
         error = message;
     }

@@ -16,14 +16,14 @@
 
 int main(int argc, char *argv[]) {
     QGuiApplication app(argc, argv);
-    app.setApplicationName("atajos");
+    app.setApplicationName("ms-shortcuts");
     app.setApplicationVersion("0.1.0");
 
-    // Matches the window to atajos.desktop, so the compositor (Wayland app_id)
+    // Matches the window to ms-shortcuts.desktop, so the compositor (Wayland app_id)
     // and the launcher pick up the installed icon. The compiled-in copy covers
     // a run from build/.
-    app.setDesktopFileName("atajos");
-    app.setWindowIcon(QIcon::fromTheme("atajos", QIcon(":/atajos.png")));
+    app.setDesktopFileName("ms-shortcuts");
+    app.setWindowIcon(QIcon::fromTheme("ms-shortcuts", QIcon(":/ms-shortcuts.png")));
 
     QQuickStyle::setStyle("Material");
 

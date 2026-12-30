@@ -189,7 +189,7 @@ ApplicationWindow {
             spacing: 13
             Layout.bottomMargin: 8
             Image {
-                source: "qrc:/atajos.png"
+                source: "qrc:/ms-shortcuts.png"
                 sourceSize: Qt.size(88, 88)
                 Layout.preferredWidth: 44
                 Layout.preferredHeight: 44
@@ -450,7 +450,7 @@ ApplicationWindow {
             RowLayout {
                 spacing: 10
                 Image {
-                    source: "qrc:/atajos.png"
+                    source: "qrc:/ms-shortcuts.png"
                     sourceSize: Qt.size(64, 64)
                     Layout.preferredWidth: 30
                     Layout.preferredHeight: 30

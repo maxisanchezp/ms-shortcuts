@@ -1,7 +1,7 @@
 <RCC>
     <qresource prefix="/">
         <file alias="Main.qml">Main.qml</file>
-        <file alias="atajos.png">../share/atajos-256.png</file>
+        <file alias="ms-shortcuts.png">../share/ms-shortcuts-256.png</file>
         <file alias="i18n/en.json">i18n/en.json</file>
     </qresource>
 </RCC>

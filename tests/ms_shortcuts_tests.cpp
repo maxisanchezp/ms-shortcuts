@@ -163,7 +163,7 @@ QMap<QString, bool> translatables(const QString &folder, QStringList *problems) 
 
 } // namespace
 
-class AtajosTests : public QObject {
+class MsShortcutsTests : public QObject {
     Q_OBJECT
 
 private slots:
@@ -172,7 +172,7 @@ private slots:
 
     void saveAndRollback() {
         QTemporaryDir dir;
-        const QString file = dir.path() + "/atajos.lua";
+        const QString file = dir.path() + "/ms-shortcuts.lua";
         QVERIFY(write(file, "-- Test\n"));
         const auto tool = fakeHyprctl(dir.path());
         QVERIFY(write(tool,
@@ -315,12 +315,12 @@ private slots:
         QVERIFY(write(dir.path() + "/language", "ru\n"));
         QVERIFY(write(dir.path() + "/en.json", R"({"%n clips": {"one": "%n clip", "other": "%n clips"},
                                                    "%n files": {"one": "%n file", "other": "%n files"}})"));
-        QVERIFY(write(dir.path() + "/ru.json", R"({"%n clips": {"one": "%n клип", "few": "%n клипа", "many": "%n клипов", "other": "%n клипа"}})"));
+        QVERIFY(write(dir.path() + "/ru.json", R"({"%n clips": {"one": "%n one", "few": "%n few", "many": "%n many", "other": "%n other"}})"));
 
         Translator translator(dir.path() + "/language", dir.path());
-        QCOMPARE(translator.translate("Main", "%n clips", nullptr, 21), QString("%n клип"));
-        QCOMPARE(translator.translate("Main", "%n clips", nullptr, 22), QString("%n клипа"));
-        QCOMPARE(translator.translate("Main", "%n clips", nullptr, 25), QString("%n клипов"));
+        QCOMPARE(translator.translate("Main", "%n clips", nullptr, 21), QString("%n one"));
+        QCOMPARE(translator.translate("Main", "%n clips", nullptr, 22), QString("%n few"));
+        QCOMPARE(translator.translate("Main", "%n clips", nullptr, 25), QString("%n many"));
         // An untranslated counted string falls back to English, with English rules.
         QCOMPARE(translator.translate("Main", "%n files", nullptr, 21), QString("%n files"));
     }
@@ -407,7 +407,7 @@ private slots:
         QVERIFY(write(dir.path() + "/bindings.lua",
                       "o.bind(\"SUPER + B\", \"Browser\", { launch = \"browser\" })\n"
                       "o.rebind(\"SUPER + F1\", \"Monitor\", \"ddcutil\")\n"));
-        QVERIFY(write(dir.path() + "/atajos.lua",
+        QVERIFY(write(dir.path() + "/ms-shortcuts.lua",
                       "o.bind(\"Super + C\", \"Editor\", \"gtk-launch 'editor.desktop'\")\n"
                       "o.bind(\"Super + Z\", \"Custom\", \"echo hello\")\n"));
         QVERIFY(write(dir.path() + "/response.json", R"([
@@ -482,5 +482,5 @@ private slots:
     }
 };
 
-QTEST_MAIN(AtajosTests)
-#include "atajos_tests.moc"
+QTEST_MAIN(MsShortcutsTests)
+#include "ms_shortcuts_tests.moc"

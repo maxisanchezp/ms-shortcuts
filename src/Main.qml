@@ -23,9 +23,39 @@ ApplicationWindow {
     readonly property color line: Qt.alpha(theme.foreground, 0.13)
     readonly property color muted: Qt.alpha(theme.foreground, 0.72)
     readonly property string query: search.text.trim().toLowerCase()
-    readonly property var results: backend.rows.filter(row =>
-        (row.action + " " + row.keys).toLowerCase().includes(query) ||
-        row.keys.toLowerCase().replace(/ +/g, "").includes(query.replace(/ +/g, "")))
+    property bool customOnly: false
+    property int nameOrder: 0
+    readonly property var actions: {
+        const groups = new Map()
+        const items = []
+        for (const row of backend.rows) {
+            let entry = groups.get(row.group)
+            if (!entry) {
+                entry = {action: row.action, keys: [], custom: false}
+                items.push(entry)
+                if (row.group) groups.set(row.group, entry)
+            }
+            if (!entry.keys.includes(row.keys)) entry.keys.push(row.keys)
+            if (row.custom) entry.custom = true
+        }
+        return items
+    }
+    readonly property var shortcuts: customOnly ? actions.filter(row => row.custom) : actions
+    readonly property int totalKeys: shortcuts.reduce((count, row) => count + row.keys.length, 0)
+    readonly property int visibleKeys: results.reduce((count, row) => count + row.keys.length, 0)
+    readonly property var results: {
+        const compact = query.replace(/ +/g, "")
+        const filtered = shortcuts.filter(row => row.action.toLowerCase().includes(query) ||
+            row.keys.some(keys => keys.toLowerCase().includes(query) ||
+                keys.toLowerCase().replace(/ +/g, "").includes(compact)))
+        if (nameOrder)
+            filtered.sort((a, b) => nameOrder * a.action.toLowerCase().localeCompare(b.action.toLowerCase()))
+        return filtered
+    }
+    onResultsChanged: {
+        list.keyboardNavigation = false
+        list.positionViewAtBeginning()
+    }
 
     component ActionButton: Button {
         id: button
@@ -105,6 +135,7 @@ ApplicationWindow {
         }
     }
 
+    Shortcut { sequence: "Ctrl+T"; enabled: !editor.visible; onActivated: win.customOnly = !win.customOnly }
     Shortcut { sequence: "Ctrl+R"; enabled: !editor.visible; onActivated: backend.refresh() }
     Shortcut { sequence: "Ctrl+N"; enabled: !editor.visible && !backend.busy && backend.rows.length > 0; onActivated: editor.start() }
     Shortcut { sequence: "Ctrl+F"; enabled: !editor.visible; onActivated: search.forceActiveFocus() }
@@ -121,7 +152,7 @@ ApplicationWindow {
         anchors.fill: parent
         anchors.margins: 26
         anchors.bottomMargin: 12
-        spacing: 20
+        spacing: 14
         LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
         LayoutMirroring.childrenInherit: true
         RowLayout {
@@ -146,8 +177,8 @@ ApplicationWindow {
                     font.letterSpacing: -0.7
                 }
                 Label {
-                    text: win.query ? qsTr("%1 of %2 shortcuts").arg(win.results.length).arg(backend.rows.length)
-                                    : qsTr("%1 shortcuts").arg(backend.rows.length)
+                    text: win.query ? qsTr("%1 of %2 shortcuts").arg(win.visibleKeys).arg(win.totalKeys)
+                                    : qsTr("%1 shortcuts").arg(win.totalKeys)
                     color: win.muted
                     font.pixelSize: 13
                 }
@@ -161,10 +192,10 @@ ApplicationWindow {
         }
         Field {
             id: search
+            objectName: "search"
             leftPadding: 43
             rightPadding: 72
             placeholderText: qsTr("Search by action or key")
-            onTextChanged: { list.keyboardNavigation = false; list.positionViewAtBeginning() }
             Keys.onEscapePressed: clear()
             Item {
                 width: 18
@@ -208,11 +239,41 @@ ApplicationWindow {
                 onClicked: { search.clear(); search.forceActiveFocus() }
             }
         }
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 6
+            ActionButton {
+                tab: true
+                text: qsTr("All")
+                highlighted: !win.customOnly
+                onClicked: win.customOnly = false
+            }
+            ActionButton {
+                objectName: "customTab"
+                tab: true
+                text: qsTr("Custom commands")
+                highlighted: win.customOnly
+                onClicked: win.customOnly = true
+            }
+            Item { Layout.fillWidth: true }
+            ActionButton {
+                objectName: "sortButton"
+                text: win.nameOrder === 0 ? qsTr("Name") : win.nameOrder === 1 ? qsTr("Name ↑") : qsTr("Name ↓")
+                Layout.preferredWidth: 114
+                tab: true
+                highlighted: win.nameOrder !== 0
+                onClicked: win.nameOrder = win.nameOrder === 0 ? 1 : win.nameOrder === 1 ? -1 : 0
+                ToolTip.visible: hovered
+                ToolTip.delay: 500
+                ToolTip.text: win.nameOrder === -1 ? qsTr("Sort by key") : qsTr("Sort by name")
+            }
+        }
         ListView {
             id: list
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
+            objectName: "shortcuts"
             model: win.results
             spacing: 1
             focus: true
@@ -226,7 +287,7 @@ ApplicationWindow {
                 id: row
                 required property var modelData
                 width: list.width - 12
-                height: 55
+                height: Math.max(55, combinations.implicitHeight + 22)
                 radius: Math.min(theme.radius, 8)
                 color: hover.hovered || (ListView.isCurrentItem && list.activeFocus && list.keyboardNavigation)
                     ? Qt.alpha(theme.accent, 0.1) : "transparent"
@@ -244,7 +305,18 @@ ApplicationWindow {
                         elide: Text.ElideRight
                         font.pixelSize: 15
                     }
-                    Keycaps { keys: row.modelData.keys }
+                    Column {
+                        id: combinations
+                        spacing: 6
+                        Repeater {
+                            model: row.modelData.keys
+                            delegate: Keycaps {
+                                required property string modelData
+                                keys: modelData
+                                x: combinations.width - width
+                            }
+                        }
+                    }
                 }
                 Rectangle {
                     anchors.bottom: parent.bottom
@@ -260,7 +332,8 @@ ApplicationWindow {
             Label {
                 anchors.centerIn: parent
                 visible: !list.count
-                text: backend.busy ? qsTr("Loading…") : backend.error || qsTr("No results")
+                text: backend.busy ? qsTr("Loading…") : backend.error ||
+                    (win.customOnly && !win.query ? qsTr("No custom commands") : qsTr("No results"))
                 color: win.muted
             }
         }
@@ -298,7 +371,14 @@ ApplicationWindow {
         }
         onOpened: capture.forceActiveFocus()
         onClosed: search.forceActiveFocus()
-        Connections { target: backend; function onSaved() { editor.close(); search.clear() } }
+        Connections {
+            target: backend
+            function onSaved() {
+                if (editor.appMode) win.customOnly = false
+                editor.close()
+                search.clear()
+            }
+        }
         background: Rectangle { color: theme.background; radius: theme.radius; border.color: win.line }
         contentItem: ColumnLayout {
             spacing: editor.height < 470 && editor.appMode ? 8 : 14
@@ -442,6 +522,7 @@ ApplicationWindow {
             spacing: 12
             Label { text: "Ctrl + N    " + qsTr("New shortcut") }
             Label { text: "Ctrl + F    " + qsTr("Search by action or key") }
+            Label { text: "Ctrl + T    " + qsTr("Custom commands") }
             Label { text: "Ctrl + R    " + qsTr("Refresh") }
             Label { text: "Ctrl + Q    " + qsTr("Quit") }
             Label { text: "Esc          " + qsTr("Cancel") }

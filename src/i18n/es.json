@@ -27,5 +27,16 @@
   "Refresh": "Actualizar",
   "Cannot find gtk-launch": "No se encontró gtk-launch",
   "%1 shortcuts": "%1 atajos",
-  "%1 of %2 shortcuts": "%1 de %2 atajos"
+  "%1 of %2 shortcuts": "%1 de %2 atajos",
+  "All": "Todos",
+  "Custom commands": "Comandos personalizados",
+  "Name": "Nombre",
+  "Name ↑": "Nombre ↑",
+  "Name ↓": "Nombre ↓",
+  "Sort by key": "Ordenar por tecla",
+  "Sort by name": "Ordenar por nombre",
+  "No custom commands": "Sin comandos personalizados",
+  "Mouse %1": "Ratón %1",
+  "Scroll down": "Rueda abajo",
+  "Scroll up": "Rueda arriba"
 }

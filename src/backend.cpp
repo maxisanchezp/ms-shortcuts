@@ -5,6 +5,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QKeySequence>
+#include <QRegularExpression>
 #include <QSaveFile>
 #include <QStandardPaths>
 #include <QTimer>
@@ -49,6 +50,30 @@ QString displayKey(QString name, int code) {
 QString luaString(QString s) {
     s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r");
     return "\"" + s + "\"";
+}
+
+// Hyprland reports the description and an opaque dispatcher ID. Match the
+// literal command bindings in the two user files by both chord and label.
+QString commandId(QString keys, const QString &label) {
+    return keys.remove(QRegularExpression("\\s+")).toCaseFolded() + "\n" + label;
+}
+
+QSet<QString> userCommands(const QString &directory) {
+    static const QRegularExpression binding(
+        "^\\s*o\\.(?:re)?bind\\s*\\(\\s*\"([^\"]+)\"\\s*,\\s*"
+        "(\"(?:\\\\.|[^\"\\\\])*\")\\s*,\\s*\"((?:\\\\.|[^\"\\\\])*)\"");
+    QSet<QString> commands;
+    for (const QString &name : QStringList{"bindings.lua", "atajos.lua"}) {
+        QFile file(directory + "/" + name);
+        if (!file.open(QIODevice::ReadOnly))
+            continue;
+        while (!file.atEnd()) {
+            const auto match = binding.match(QString::fromUtf8(file.readLine()));
+            if (match.hasMatch() && !match.captured(3).startsWith("gtk-launch "))
+                commands.insert(commandId(match.captured(1), match.captured(2)));
+        }
+    }
+    return commands;
 }
 
 QString shellQuote(QString s) { return "'" + s.replace("'", "'\\''") + "'"; }
@@ -174,6 +199,7 @@ void Backend::readBindings(bool verify) {
             finish(tr("Cannot read shortcuts"));
             return;
         }
+        const auto commands = userCommands(QFileInfo(path).absolutePath());
         rows.clear();
         for (const auto &entry : doc.array()) {
             const auto b = entry.toObject();
@@ -193,8 +219,24 @@ void Backend::readBindings(bool verify) {
             }
             if (!submap.isEmpty())
                 action += " · " + submap;
-            QString keys = combo(mask, displayKey(key, code));
+            QString display = displayKey(key, code);
+            if (key.startsWith("mouse:")) {
+                const int button = key.mid(6).toInt();
+                if (button >= 272 && button <= 279)
+                    display = tr("Mouse %1").arg(button - 271);
+            } else if (key == "mouse_down") {
+                display = tr("Scroll down");
+            } else if (key == "mouse_up") {
+                display = tr("Scroll up");
+            }
+            const QString keys = combo(mask, display);
+            const bool custom = submap.isEmpty() && commands.contains(commandId(
+                combo(mask, key), luaString(b["description"].toString())));
             rows << QVariantMap{{"keys", keys},
+                                {"group", b["description"].toString().isEmpty()
+                                              ? QString()
+                                              : b["dispatcher"].toString() + "\n" + action},
+                                {"custom", custom},
                                 {"action", action},
                                 {"key", key},
                                 {"mask", mask},

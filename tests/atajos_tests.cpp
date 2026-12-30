@@ -403,7 +403,20 @@ private slots:
         QCoreApplication::installTranslator(&translator);
         Theme theme(dir.path());
         const auto tool = fakeHyprctl(dir.path());
-        QVERIFY(write(dir.path() + "/response.json", R"([{"key":"B","modmask":64,"description":"Browser"}])"));
+        QVERIFY(write(dir.path() + "/bindings.lua",
+                      "o.bind(\"SUPER + B\", \"Browser\", { launch = \"browser\" })\n"
+                      "o.rebind(\"SUPER + F1\", \"Monitor\", \"ddcutil\")\n"));
+        QVERIFY(write(dir.path() + "/atajos.lua",
+                      "o.bind(\"Super + C\", \"Editor\", \"gtk-launch 'editor.desktop'\")\n"
+                      "o.bind(\"Super + Z\", \"Custom\", \"echo hello\")\n"));
+        QVERIFY(write(dir.path() + "/response.json", R"([
+          {"key":"B","modmask":64,"description":"Browser"},
+          {"key":"F1","modmask":64,"description":"Monitor"},
+          {"key":"C","modmask":64,"description":"Editor"},
+          {"key":"Z","modmask":64,"description":"Custom"},
+          {"key":"mouse:276","modmask":64,"description":"Toggle floating","dispatcher":"float"},
+          {"key":"V","modmask":65,"description":"Toggle floating","dispatcher":"float"}
+        ])"));
         Backend backend(dir.path(), tool);
         QTRY_VERIFY(!backend.busy());
 
@@ -424,6 +437,30 @@ private slots:
         window->requestActivate();
         QVERIFY(QTest::qWaitForWindowActive(window));
 
+        auto click = [&](const QString &name) {
+            auto *button = item(window->contentItem(), name);
+            QVERIFY(button);
+            const QPoint pos = button->mapToScene(button->boundingRect().center()).toPoint();
+            QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, pos);
+        };
+        auto results = [&] { return window->property("results").toList(); };
+        QCOMPARE(results().size(), 5);
+        click("customTab");
+        QCOMPARE(results().size(), 2);
+        click("sortButton");
+        QCOMPARE(results().first().toMap()["action"].toString(), QString("Custom"));
+        click("sortButton");
+        QCOMPARE(results().first().toMap()["action"].toString(), QString("Monitor"));
+        QTest::keyClick(window, Qt::Key_T, Qt::ControlModifier);
+        auto *search = item(window->contentItem(), "search");
+        QVERIFY(search);
+        search->setProperty("text", "mouse 5");
+        QCOMPARE(results().size(), 1);
+        const auto keys = results().first().toMap()["keys"].toStringList();
+        QCOMPARE(keys, QStringList({"Super + Mouse 5", "Super + Shift + V"}));
+        search->setProperty("text", "super+shift+v");
+        QCOMPARE(results().size(), 1);
+        search->setProperty("text", "");
         QTest::keyClick(window, Qt::Key_N, Qt::ControlModifier);
         auto *dialog = window->findChild<QObject *>("editor");
         QTRY_VERIFY(dialog->property("opened").toBool());

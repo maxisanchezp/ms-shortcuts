@@ -27,5 +27,16 @@
   "Refresh": "Opdater",
   "Cannot find gtk-launch": "Kan ikke finde gtk-launch",
   "%1 shortcuts": "%1 genveje",
-  "%1 of %2 shortcuts": "%1 af %2 genveje"
+  "%1 of %2 shortcuts": "%1 af %2 genveje",
+  "All": "Alle",
+  "Custom commands": "Brugerdefinerede kommandoer",
+  "Name": "Navn",
+  "Name ↑": "Navn ↑",
+  "Name ↓": "Navn ↓",
+  "Sort by key": "Sortér efter tast",
+  "Sort by name": "Sortér efter navn",
+  "No custom commands": "Ingen brugerdefinerede kommandoer",
+  "Mouse %1": "Mus %1",
+  "Scroll down": "Rul ned",
+  "Scroll up": "Rul op"
 }

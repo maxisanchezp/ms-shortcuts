@@ -555,8 +555,15 @@ private slots:
         auto *field = item(window->contentItem(), "command");
         QVERIFY(field);
         QTRY_VERIFY(field->hasActiveFocus());
+        // The hint stays inside the field and gives way to the text. Material's
+        // own placeholder would float up onto the border.
+        auto *hint = item(field, "hint");
+        QVERIFY(hint);
+        QVERIFY(hint->isVisible());
+        QCOMPARE(field->property("placeholderText").toString(), QString());
         QTest::keyClick(window, Qt::Key_A);
         QCOMPARE(field->property("text").toString(), QString("a"));
+        QVERIFY(!hint->isVisible());
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!dialog->property("visible").toBool());
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));

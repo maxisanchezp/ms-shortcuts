@@ -89,19 +89,34 @@ ApplicationWindow {
     }
     component Field: TextField {
         id: field
+        // Shown while the field is empty, instead of placeholderText, which
+        // Material floats onto the border.
+        property string hint
+        Accessible.name: hint
         Layout.fillWidth: true
         implicitHeight: 46
         font.pixelSize: 15
         leftPadding: 14
         rightPadding: 14
         color: theme.foreground
-        placeholderTextColor: win.muted
         selectionColor: theme.accent
         selectedTextColor: theme.accentForeground
         background: Rectangle {
             radius: theme.radius
             color: win.panel
             border.color: field.activeFocus ? theme.accent : win.line
+        }
+        Label {
+            objectName: "hint"
+            anchors.fill: parent
+            anchors.leftMargin: field.leftPadding
+            anchors.rightMargin: field.rightPadding
+            visible: !field.text && !field.preeditText
+            text: field.hint
+            color: win.muted
+            font: field.font
+            elide: Text.ElideRight
+            verticalAlignment: Text.AlignVCenter
         }
     }
     component FilterTab: Button {
@@ -229,7 +244,7 @@ ApplicationWindow {
                 objectName: "search"
                 leftPadding: 43
                 rightPadding: 76
-                placeholderText: qsTr("Search by action or key")
+                hint: qsTr("Search by action or key")
                 Keys.onEscapePressed: clear()
                 Label {
                     anchors.left: parent.left
@@ -507,13 +522,13 @@ ApplicationWindow {
                 id: command
                 objectName: "command"
                 visible: !editor.appMode
-                placeholderText: qsTr("Enter a command")
+                hint: qsTr("Enter a command")
                 onAccepted: if (save.enabled) save.clicked()
             }
             Field {
                 id: filter
                 visible: editor.appMode
-                placeholderText: qsTr("Find an application")
+                hint: qsTr("Find an application")
                 onTextChanged: { editor.selected = ""; choices.positionViewAtBeginning() }
                 onAccepted: if (choices.count) editor.selected = editor.matches[0].id
             }

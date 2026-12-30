@@ -69,3 +69,5 @@ bin/test
 ## License
 
 [MIT](LICENSE)
+
+Built from the Omarchy app templates (Omacut, Monologue and the other Omarchy apps) by David Heinemeier Hansson, under the same license.

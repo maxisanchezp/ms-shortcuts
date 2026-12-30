@@ -12,15 +12,18 @@ ApplicationWindow {
     visible: true
     title: "MS Shortcuts"
     color: theme.background
+    font.family: Qt.fontFamilies().includes("Adwaita Sans") ? "Adwaita Sans" : "sans-serif"
+    readonly property bool hasSymbols: Qt.fontFamilies().includes("Material Symbols Rounded")
+    readonly property string mono: Qt.fontFamilies().includes("JetBrainsMono Nerd Font")
+        ? "JetBrainsMono Nerd Font" : "monospace"
     Material.theme: theme.light ? Material.Light : Material.Dark
     Material.accent: theme.accent
     Material.background: theme.background
     Material.foreground: theme.foreground
 
-    readonly property color panel: Qt.tint(theme.background, Qt.alpha(theme.foreground, 0.035))
-    readonly property color shadow: Qt.alpha("black", theme.light ? 0.12 : 0.28)
+    readonly property color panel: Qt.tint(theme.background, Qt.alpha(theme.foreground, 0.045))
     readonly property color surface: Qt.tint(theme.background, Qt.alpha(theme.foreground, 0.055))
-    readonly property color line: Qt.alpha(theme.foreground, 0.13)
+    readonly property color line: Qt.alpha(theme.foreground, 0.12)
     readonly property color muted: Qt.alpha(theme.foreground, 0.72)
     readonly property string query: search.text.trim().toLowerCase()
     property bool customOnly: false
@@ -79,6 +82,7 @@ ApplicationWindow {
             color: button.tab ? (button.highlighted ? Qt.alpha(theme.accent, 0.15) : "transparent")
                               : button.highlighted ? theme.accent : win.surface
             opacity: !button.enabled ? 0.4 : button.down ? 0.75 : button.hovered ? 0.9 : 1
+            Behavior on opacity { NumberAnimation { duration: 110 } }
             border.color: button.activeFocus ? theme.foreground :
                           button.tab && button.highlighted ? Qt.alpha(theme.accent, 0.5) : "transparent"
         }
@@ -100,35 +104,60 @@ ApplicationWindow {
             border.color: field.activeFocus ? theme.accent : win.line
         }
     }
+    component FilterTab: Button {
+        id: filterTab
+        topInset: 0
+        bottomInset: 0
+        leftInset: 0
+        rightInset: 0
+        leftPadding: 2
+        rightPadding: 2
+        topPadding: 0
+        bottomPadding: 0
+        implicitHeight: 42
+        implicitWidth: contentItem.implicitWidth + leftPadding + rightPadding
+        contentItem: Label {
+            text: filterTab.text
+            color: filterTab.highlighted ? theme.accent : filterTab.hovered ? theme.foreground : win.muted
+            font.pixelSize: 14
+            font.weight: Font.DemiBold
+            verticalAlignment: Text.AlignVCenter
+            horizontalAlignment: Text.AlignHCenter
+        }
+        background: Rectangle {
+            color: "transparent"
+            border.color: filterTab.visualFocus ? theme.accent : "transparent"
+            radius: theme.radius
+            Rectangle {
+                anchors.bottom: parent.bottom
+                width: parent.width
+                height: 2
+                color: theme.accent
+                opacity: filterTab.highlighted ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: 140 } }
+            }
+        }
+    }
     component Keycaps: Row {
         id: caps
         property string keys
-        spacing: 6
+        spacing: 5
         Repeater {
             model: caps.keys.split(" + ")
             delegate: Rectangle {
                 required property string modelData
-                width: Math.max(31, caption.implicitWidth + 19)
-                height: 31
-                radius: Math.min(7, theme.radius)
-                color: win.shadow
-                Rectangle {
-                    anchors.fill: parent
-                    anchors.bottomMargin: 2
-                    radius: parent.radius
-                    border.color: win.line
-                    gradient: Gradient {
-                        GradientStop { position: 0; color: Qt.tint(theme.background, Qt.alpha(theme.foreground, 0.105)) }
-                        GradientStop { position: 1; color: win.surface }
-                    }
-                }
+                width: Math.max(29, caption.implicitWidth + 17)
+                height: 29
+                radius: Math.min(6, theme.radius)
+                color: modelData === "Super" ? Qt.alpha(theme.accent, 0.12) : win.surface
+                border.color: modelData === "Super" ? Qt.alpha(theme.accent, 0.28) : win.line
                 Label {
                     id: caption
                     anchors.centerIn: parent
-                    anchors.verticalCenterOffset: -1
                     text: parent.modelData
                     color: parent.modelData === "Super" ? theme.accent : theme.foreground
-                    font.pixelSize: 13
+                    font.family: win.mono
+                    font.pixelSize: 12
                     font.weight: Font.Medium
                 }
             }
@@ -150,14 +179,15 @@ ApplicationWindow {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 26
+        anchors.margins: 28
         anchors.bottomMargin: 12
-        spacing: 14
-        LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
+        spacing: 12
+        LayoutMirroring.enabled: Qt.locale().textDirection === Qt.RightToLeft
         LayoutMirroring.childrenInherit: true
         RowLayout {
             Layout.fillWidth: true
-            spacing: 14
+            spacing: 13
+            Layout.bottomMargin: 8
             Image {
                 source: "qrc:/atajos.png"
                 sourceSize: Qt.size(88, 88)
@@ -172,9 +202,9 @@ ApplicationWindow {
                 Label {
                     Layout.fillWidth: true
                     text: win.title
-                    font.pixelSize: 25
+                    font.pixelSize: 27
                     font.weight: Font.DemiBold
-                    font.letterSpacing: -0.7
+                    font.letterSpacing: -0.9
                 }
                 Label {
                     text: win.query ? qsTr("%1 of %2 shortcuts").arg(win.visibleKeys).arg(win.totalKeys)
@@ -185,82 +215,59 @@ ApplicationWindow {
             }
             ActionButton {
                 text: qsTr("+ Add")
+                Layout.preferredWidth: 94
                 highlighted: true
                 enabled: !backend.busy && backend.rows.length > 0
                 onClicked: editor.start()
             }
         }
-        Field {
-            id: search
-            objectName: "search"
-            leftPadding: 43
-            rightPadding: 72
-            placeholderText: qsTr("Search by action or key")
-            Keys.onEscapePressed: clear()
-            Item {
-                width: 18
-                height: 18
-                anchors.left: parent.left
-                anchors.leftMargin: 15
-                anchors.verticalCenter: parent.verticalCenter
-                Rectangle {
-                    width: 13
-                    height: 13
-                    radius: 7
-                    border.width: 2
-                    border.color: win.muted
-                    color: "transparent"
-                }
-                Rectangle {
-                    x: 10
-                    y: 13
-                    width: 8
-                    height: 2
-                    radius: 1
-                    rotation: 45
-                    color: win.muted
-                }
-            }
-            Label {
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.right: parent.right
-                anchors.rightMargin: 14
-                visible: !search.text
-                text: "Ctrl + F"
-                font.pixelSize: 12
-                color: win.muted
-            }
-            ToolButton {
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                visible: !!search.text
-                text: "×"
-                font.pixelSize: 22
-                onClicked: { search.clear(); search.forceActiveFocus() }
-            }
-        }
         RowLayout {
             Layout.fillWidth: true
-            spacing: 6
-            ActionButton {
-                tab: true
-                text: qsTr("All")
-                highlighted: !win.customOnly
-                onClicked: win.customOnly = false
+            spacing: 10
+            Field {
+                id: search
+                objectName: "search"
+                leftPadding: 43
+                rightPadding: 76
+                placeholderText: qsTr("Search by action or key")
+                Keys.onEscapePressed: clear()
+                Label {
+                    anchors.left: parent.left
+                    anchors.leftMargin: 13
+                    anchors.verticalCenter: parent.verticalCenter
+                    font.family: "Material Symbols Rounded"
+                    font.pixelSize: 22
+                    text: win.hasSymbols ? "\ue8b6" : "⚲"
+                    color: win.muted
+                }
+                Label {
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.right: parent.right
+                    anchors.rightMargin: 14
+                    visible: !search.text
+                    text: "Ctrl + F"
+                    font.family: win.mono
+                    font.pixelSize: 12
+                    color: win.muted
+                }
+                ToolButton {
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: !!search.text
+                    text: "×"
+                    font.pixelSize: 22
+                    onClicked: { search.clear(); search.forceActiveFocus() }
+                }
             }
-            ActionButton {
-                objectName: "customTab"
-                tab: true
-                text: qsTr("Custom commands")
-                highlighted: win.customOnly
-                onClicked: win.customOnly = true
-            }
-            Item { Layout.fillWidth: true }
             Button {
                 id: sortButton
+                topInset: 0
+                bottomInset: 0
+                leftInset: 0
+                rightInset: 0
                 objectName: "sortButton"
-                Layout.preferredWidth: 46
-                Layout.preferredHeight: 42
+                Layout.preferredWidth: 50
+                Layout.preferredHeight: 46
                 padding: 0
                 readonly property color ink: win.nameOrder ? theme.accent : theme.foreground
                 readonly property string hint: win.nameOrder === 0 ? qsTr("Sort A–Z")
@@ -272,55 +279,57 @@ ApplicationWindow {
                 ToolTip.text: hint
                 background: Rectangle {
                     radius: theme.radius
-                    color: win.nameOrder ? Qt.alpha(theme.accent, 0.15) : win.surface
+                    color: win.nameOrder ? Qt.alpha(theme.accent, 0.13) : sortButton.hovered ? win.surface : win.panel
                     border.color: sortButton.visualFocus ? theme.foreground :
-                        win.nameOrder ? Qt.alpha(theme.accent, 0.5) : win.line
-                    opacity: sortButton.down ? 0.7 : sortButton.hovered ? 0.9 : 1
+                        win.nameOrder ? Qt.alpha(theme.accent, 0.45) : win.line
+                    Behavior on color { ColorAnimation { duration: 130 } }
                 }
                 contentItem: Item {
                     Row {
                         anchors.centerIn: parent
-                        spacing: 4
-                        Column {
-                            anchors.verticalCenter: parent.verticalCenter
-                            visible: !win.nameOrder
-                            spacing: 3
-                            Repeater {
-                                model: [13, 9, 5]
-                                delegate: Rectangle {
-                                    required property int modelData
-                                    width: modelData
-                                    height: 2
-                                    radius: 1
-                                    color: sortButton.ink
-                                }
-                            }
-                        }
-                        Column {
-                            anchors.verticalCenter: parent.verticalCenter
-                            visible: !!win.nameOrder
-                            Label {
-                                text: win.nameOrder === 1 ? "A" : "Z"
-                                color: sortButton.ink
-                                font.pixelSize: 11
-                                font.bold: true
-                            }
-                            Label {
-                                text: win.nameOrder === 1 ? "Z" : "A"
-                                color: sortButton.ink
-                                font.pixelSize: 11
-                                font.bold: true
-                            }
+                        anchors.horizontalCenterOffset: win.nameOrder ? 0 : -2
+                        spacing: -3
+                        Label {
+                            text: win.hasSymbols ? "\ue164" : "≡"
+                            font.family: "Material Symbols Rounded"
+                            font.pixelSize: 24
+                            color: sortButton.ink
                         }
                         Label {
+                            visible: !!win.nameOrder
+                            text: win.hasSymbols ? "\ue5db" : "↓"
+                            font.family: "Material Symbols Rounded"
+                            font.pixelSize: 17
                             anchors.verticalCenter: parent.verticalCenter
-                            text: "↓"
-                            font.pixelSize: 21
                             color: sortButton.ink
+                            rotation: win.nameOrder === 1 ? 180 : 0
+                            Behavior on rotation { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
                         }
                     }
                 }
             }
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.bottomMargin: -12
+            spacing: 26
+            FilterTab {
+                text: qsTr("All")
+                highlighted: !win.customOnly
+                onClicked: win.customOnly = false
+            }
+            FilterTab {
+                objectName: "customTab"
+                text: qsTr("Custom commands")
+                highlighted: win.customOnly
+                onClicked: win.customOnly = true
+            }
+            Item { Layout.fillWidth: true }
+        }
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: 1
+            color: win.line
         }
         ListView {
             id: list
@@ -329,7 +338,7 @@ ApplicationWindow {
             clip: true
             objectName: "shortcuts"
             model: win.results
-            spacing: 1
+            spacing: 0
             focus: true
             keyNavigationEnabled: true
             property bool keyboardNavigation: false
@@ -340,16 +349,16 @@ ApplicationWindow {
             delegate: Rectangle {
                 id: row
                 required property var modelData
-                width: list.width - 12
-                height: Math.max(55, combinations.implicitHeight + 22)
+                width: list.width - 8
+                height: Math.max(54, combinations.implicitHeight + 24)
                 radius: Math.min(theme.radius, 8)
                 color: hover.hovered || (ListView.isCurrentItem && list.activeFocus && list.keyboardNavigation)
                     ? Qt.alpha(theme.accent, 0.1) : "transparent"
                 HoverHandler { id: hover }
                 RowLayout {
                     anchors.fill: parent
-                    anchors.rightMargin: 10
-                    anchors.leftMargin: 12
+                    anchors.rightMargin: 6
+                    anchors.leftMargin: 4
                     spacing: 14
                     Label {
                         Layout.fillWidth: true
@@ -358,6 +367,7 @@ ApplicationWindow {
                         textFormat: Text.PlainText
                         elide: Text.ElideRight
                         font.pixelSize: 15
+                        font.weight: Font.Medium
                     }
                     Column {
                         id: combinations
@@ -375,9 +385,9 @@ ApplicationWindow {
                 Rectangle {
                     anchors.bottom: parent.bottom
                     anchors.horizontalCenter: parent.horizontalCenter
-                    width: parent.width - 22
+                    width: parent.width
                     height: 1
-                    color: Qt.alpha(theme.foreground, 0.075)
+                    color: Qt.alpha(theme.foreground, 0.085)
                 }
                 ToolTip.visible: hover.hovered && actionLabel.truncated
                 ToolTip.delay: 900
@@ -446,7 +456,7 @@ ApplicationWindow {
                     Layout.preferredHeight: 30
                     mipmap: true
                 }
-                Label { text: qsTr("New shortcut"); font.pixelSize: 22; font.weight: Font.DemiBold }
+                Label { text: qsTr("New shortcut"); font.pixelSize: 22; font.weight: Font.DemiBold; font.letterSpacing: -0.6 }
             }
             Rectangle {
                 id: capture

@@ -256,16 +256,70 @@ ApplicationWindow {
                 onClicked: win.customOnly = true
             }
             Item { Layout.fillWidth: true }
-            ActionButton {
+            Button {
+                id: sortButton
                 objectName: "sortButton"
-                text: win.nameOrder === 0 ? qsTr("Name") : win.nameOrder === 1 ? qsTr("Name ↑") : qsTr("Name ↓")
-                Layout.preferredWidth: 114
-                tab: true
-                highlighted: win.nameOrder !== 0
+                Layout.preferredWidth: 46
+                Layout.preferredHeight: 42
+                padding: 0
+                readonly property color ink: win.nameOrder ? theme.accent : theme.foreground
+                readonly property string hint: win.nameOrder === 0 ? qsTr("Sort A–Z")
+                    : win.nameOrder === 1 ? qsTr("Sort Z–A") : qsTr("Sort by key")
+                Accessible.name: hint
                 onClicked: win.nameOrder = win.nameOrder === 0 ? 1 : win.nameOrder === 1 ? -1 : 0
-                ToolTip.visible: hovered
-                ToolTip.delay: 500
-                ToolTip.text: win.nameOrder === -1 ? qsTr("Sort by key") : qsTr("Sort by name")
+                ToolTip.visible: hovered || visualFocus
+                ToolTip.delay: 400
+                ToolTip.text: hint
+                background: Rectangle {
+                    radius: theme.radius
+                    color: win.nameOrder ? Qt.alpha(theme.accent, 0.15) : win.surface
+                    border.color: sortButton.visualFocus ? theme.foreground :
+                        win.nameOrder ? Qt.alpha(theme.accent, 0.5) : win.line
+                    opacity: sortButton.down ? 0.7 : sortButton.hovered ? 0.9 : 1
+                }
+                contentItem: Item {
+                    Row {
+                        anchors.centerIn: parent
+                        spacing: 4
+                        Column {
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: !win.nameOrder
+                            spacing: 3
+                            Repeater {
+                                model: [13, 9, 5]
+                                delegate: Rectangle {
+                                    required property int modelData
+                                    width: modelData
+                                    height: 2
+                                    radius: 1
+                                    color: sortButton.ink
+                                }
+                            }
+                        }
+                        Column {
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: !!win.nameOrder
+                            Label {
+                                text: win.nameOrder === 1 ? "A" : "Z"
+                                color: sortButton.ink
+                                font.pixelSize: 11
+                                font.bold: true
+                            }
+                            Label {
+                                text: win.nameOrder === 1 ? "Z" : "A"
+                                color: sortButton.ink
+                                font.pixelSize: 11
+                                font.bold: true
+                            }
+                        }
+                        Label {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "↓"
+                            font.pixelSize: 21
+                            color: sortButton.ink
+                        }
+                    }
+                }
             }
         }
         ListView {

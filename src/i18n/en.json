@@ -30,13 +30,11 @@
   "%1 of %2 shortcuts": "%1 of %2 shortcuts",
   "All": "All",
   "Custom commands": "Custom commands",
-  "Name": "Name",
-  "Name ↑": "Name ↑",
-  "Name ↓": "Name ↓",
   "Sort by key": "Sort by key",
-  "Sort by name": "Sort by name",
   "No custom commands": "No custom commands",
   "Mouse %1": "Mouse %1",
   "Scroll down": "Scroll down",
-  "Scroll up": "Scroll up"
+  "Scroll up": "Scroll up",
+  "Sort A–Z": "Sort A–Z",
+  "Sort Z–A": "Sort Z–A"
 }

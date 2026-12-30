@@ -397,8 +397,9 @@ private slots:
     }
 
     void windowLoadsAndAnswersTheKeyboard() {
-        // A temp language and theme, so the test never depends on the desktop's.
+        // The app stays in English even when the desktop uses another language.
         QTemporaryDir dir;
+        QVERIFY(write(dir.path() + "/language", "es\n"));
         Translator translator(dir.path() + "/language");
         QCoreApplication::installTranslator(&translator);
         Theme theme(dir.path());
@@ -445,6 +446,7 @@ private slots:
         };
         auto results = [&] { return window->property("results").toList(); };
         QCOMPARE(results().size(), 5);
+        QCOMPARE(item(window->contentItem(), "customTab")->property("text").toString(), QString("Custom commands"));
         click("customTab");
         QCOMPARE(results().size(), 2);
         click("sortButton");

@@ -40,11 +40,11 @@ Translator::~Translator() {
         QCoreApplication::removeTranslator(this);
 }
 
-// One registry code on the first line; The local installation defaults to Spanish.
+// One registry code on the first line; English is the default.
 QString Translator::readLanguage(const QString &path) {
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly))
-        return path.endsWith("/.config/omarchy/language") ? "es" : "en";
+        return "en";
     const QString code = QString::fromUtf8(file.readLine()).trimmed();
     static const QRegularExpression valid("^[a-z]{2,3}(-[A-Za-z]{2})?$");
     return valid.match(code).hasMatch() ? code : "en";

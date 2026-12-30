@@ -3,7 +3,5 @@
         <file alias="Main.qml">Main.qml</file>
         <file alias="atajos.png">../share/atajos-256.png</file>
         <file alias="i18n/en.json">i18n/en.json</file>
-        <file alias="i18n/da.json">i18n/da.json</file>
-        <file alias="i18n/es.json">i18n/es.json</file>
     </qresource>
 </RCC>

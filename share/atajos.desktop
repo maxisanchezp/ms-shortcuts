@@ -1,9 +1,8 @@
 [Desktop Entry]
 Type=Application
 Name=MS Shortcuts
-Keywords=Shortcuts;Atajos;Hyprland;
+Keywords=Shortcuts;Keyboard;Hyprland;
 Comment=Manage Hyprland shortcuts
-Comment[es]=Gestionar atajos de Hyprland
 Exec=atajos
 Icon=atajos
 Terminal=false
